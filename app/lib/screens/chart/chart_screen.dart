@@ -1,6 +1,8 @@
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../logic/week_utils.dart';
 import '../../providers/today_provider.dart';
 
 class ChartScreen extends ConsumerWidget {
@@ -158,6 +160,10 @@ class _SummaryView extends StatelessWidget {
           const SizedBox(height: 12),
         ],
 
+        // --- Weekly trend ---
+        _WeeklySection(summary: summary),
+        const SizedBox(height: 12),
+
         // --- Meal list ---
         if (summary.meals.isNotEmpty) ...[
           Text('Makanan hari ini',
@@ -293,6 +299,91 @@ class _MealRow extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _WeeklySection extends StatelessWidget {
+  const _WeeklySection({required this.summary});
+
+  final TodaySummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final days = lastSevenDays(summary.meals, summary.timezone);
+    final maxCal = days.fold<double>(0, (m, d) => d.calories > m ? d.calories : m);
+    final maxY = maxCal > 0 ? maxCal * 1.2 : 1000.0;
+    final scheme = Theme.of(context).colorScheme;
+    const dayLabels = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('7 Hari Terakhir',
+                style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 16),
+            SizedBox(
+              height: 180,
+              child: BarChart(
+                BarChartData(
+                  maxY: maxY,
+                  barTouchData: BarTouchData(enabled: false),
+                  gridData: const FlGridData(show: false),
+                  borderData: FlBorderData(show: false),
+                  titlesData: FlTitlesData(
+                    leftTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
+                    ),
+                    topTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
+                    ),
+                    rightTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
+                    ),
+                    bottomTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        getTitlesWidget: (value, meta) {
+                          final i = value.toInt();
+                          if (i < 0 || i >= days.length) {
+                            return const SizedBox.shrink();
+                          }
+                          final label =
+                              dayLabels[days[i].date.weekday % 7];
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              label,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                  barGroups: [
+                    for (var i = 0; i < days.length; i++)
+                      BarChartGroupData(
+                        x: i,
+                        barRods: [
+                          BarChartRodData(
+                            toY: days[i].calories,
+                            width: 18,
+                            borderRadius: BorderRadius.circular(4),
+                            color: scheme.primary,
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
