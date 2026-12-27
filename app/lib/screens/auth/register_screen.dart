@@ -33,17 +33,42 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       _error = null;
     });
     try {
-      await ref
+      final signedIn = await ref
           .read(authRepositoryProvider)
           .signUp(_email.text.trim(), _password.text);
-      if (mounted) Navigator.of(context).pop();
-    } catch (e) {
-      if (mounted) {
-        setState(() => _error = 'Pendaftaran gagal. Coba email lain.');
+      if (!mounted) return;
+      if (signedIn) {
+        Navigator.of(context).pop(); // auto-signed-in → auth gate takes over
+      } else {
+        setState(() =>
+            _error = 'Cek email kamu untuk konfirmasi pendaftaran.');
       }
+    } catch (e) {
+      debugPrint('signup error: $e');
+      if (mounted) setState(() => _error = _friendlyError(e));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  String _friendlyError(Object e) {
+    final s = e.toString().toLowerCase();
+    if (s.contains('already registered') || s.contains('already been')) {
+      return 'Email sudah terdaftar. Silakan masuk.';
+    }
+    if (s.contains('rate limit') || s.contains('429') || s.contains('too many')) {
+      return 'Terlalu banyak percobaan. Tunggu sebentar, coba lagi.';
+    }
+    if (s.contains('invalid') && s.contains('email')) {
+      return 'Format email tidak valid.';
+    }
+    if (s.contains('password')) {
+      return 'Password tidak memenuhi syarat.';
+    }
+    if (s.contains('network') || s.contains('socket')) {
+      return 'Gagal terhubung. Cek koneksi internet.';
+    }
+    return 'Pendaftaran gagal. Coba lagi.';
   }
 
   @override

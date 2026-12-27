@@ -11,15 +11,18 @@ class AuthRepository {
 
   User? get currentUser => _client.auth.currentUser;
 
-  Future<void> signUp(String email, String password) async {
-    final res = await _client.auth.signUp(email: email, password: password);
-    if (res.user == null) {
-      throw Exception('Pendaftaran gagal. Coba lagi.');
-    }
-  }
-
   Future<void> signIn(String email, String password) async {
     await _client.auth.signInWithPassword(email: email, password: password);
+  }
+
+  /// Returns `true` if the user is signed in immediately (auto-confirm),
+  /// `false` if email confirmation is required first.
+  Future<bool> signUp(String email, String password) async {
+    final res = await _client.auth.signUp(email: email, password: password);
+    if (res.user == null) {
+      throw Exception('Pendaftaran gagal.');
+    }
+    return res.session != null;
   }
 
   Future<void> signOut() => _client.auth.signOut();
