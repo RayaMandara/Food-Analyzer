@@ -1,30 +1,43 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+/// Simple hour/minute value (decoupled from the notifications plugin).
+class ReminderTime {
+  const ReminderTime(this.hour, this.minute);
+
+  final int hour;
+  final int minute;
+}
+
 /// Meal reminder times (local, 24h).
 class ReminderTimes {
   const ReminderTimes({
-    this.breakfast = const Time(7, 0),
-    this.lunch = const Time(12, 0),
-    this.dinner = const Time(18, 30),
+    this.breakfast = const ReminderTime(7, 0),
+    this.lunch = const ReminderTime(12, 0),
+    this.dinner = const ReminderTime(18, 30),
   });
 
-  final Time breakfast;
-  final Time lunch;
-  final Time dinner;
+  final ReminderTime breakfast;
+  final ReminderTime lunch;
+  final ReminderTime dinner;
 }
 
 /// Pure computation of the next daily fire time for a reminder, in the given
 /// timezone. Used by tests and by the scheduler.
 tz.TZDateTime nextDailyFire(
-  Time time,
+  ReminderTime time,
   String ianaTz, {
   DateTime? now,
 }) {
-  final loc = tz.getLocation(ianaTz);
+  tz.Location loc;
+  try {
+    loc = tz.getLocation(ianaTz);
+  } catch (_) {
+    loc = tz.getLocation('UTC');
+  }
   final nowLocal = tz.TZDateTime.from((now ?? DateTime.now()).toUtc(), loc);
-  var next = tz.TZDateTime(loc, nowLocal.year, nowLocal.month, nowLocal.day,
-      time.hour, time.minute);
+  var next = tz.TZDateTime(
+      loc, nowLocal.year, nowLocal.month, nowLocal.day, time.hour, time.minute);
   if (!next.isAfter(nowLocal)) {
     next = next.add(const Duration(days: 1));
   }
@@ -37,12 +50,6 @@ class ReminderService {
       : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
   final FlutterLocalNotificationsPlugin _plugin;
-
-  static const _details = <int, String>{
-    1: 'Sarapan',
-    2: 'Makan Siang',
-    3: 'Makan Malam',
-  };
 
   Future<void> init() async {
     const settings = InitializationSettings(
@@ -59,18 +66,21 @@ class ReminderService {
   /// Schedules the three daily meal reminders at [times] in [ianaTz].
   Future<void> scheduleDaily(ReminderTimes times, String ianaTz) async {
     await cancelAll();
-    final entries = {
+    const titles = <int, String>{
+      1: 'Sarapan',
+      2: 'Makan Siang',
+      3: 'Makan Malam',
+    };
+    final entries = <int, ReminderTime>{
       1: times.breakfast,
       2: times.lunch,
       3: times.dinner,
     };
     for (final e in entries.entries) {
-      final id = e.key;
-      final title = _details[id]!;
       await _plugin.zonedSchedule(
-        id,
-        'Waktunya $title',
-        'Jangan lupa catat $title kamu ya.',
+        e.key,
+        'Waktunya ${titles[e.key]}',
+        'Jangan lupa catat ${titles[e.key]} kamu ya.',
         nextDailyFire(e.value, ianaTz),
         const NotificationDetails(
           android: AndroidNotificationDetails(
@@ -82,6 +92,8 @@ class ReminderService {
           iOS: DarwinNotificationDetails(),
         ),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
         matchDateTimeComponents: DateTimeComponents.time,
       );
     }

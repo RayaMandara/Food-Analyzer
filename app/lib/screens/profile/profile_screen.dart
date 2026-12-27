@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/profile.dart';
 import '../../providers/profile_provider.dart';
+import '../../services/reminder_service.dart';
 
 const _activityOptions = <String, String>{
   'sedentary': 'Sedentary (jarang olahraga)',
@@ -40,7 +41,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   String _targetSource = 'auto';
   DateTime? _birthDate;
   bool _loading = false;
+  bool _remindersEnabled = false;
   String? _message;
+  final _reminders = ReminderService();
 
   @override
   void initState() {
@@ -124,6 +127,23 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       if (mounted) setState(() => _message = 'Gagal menyimpan.');
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _toggleReminders(bool enabled) async {
+    setState(() => _remindersEnabled = enabled);
+    try {
+      if (enabled) {
+        await _reminders.init();
+        await _reminders.scheduleDaily(
+          const ReminderTimes(),
+          _timezone.text.trim().isEmpty ? 'Asia/Jakarta' : _timezone.text.trim(),
+        );
+      } else {
+        await _reminders.cancelAll();
+      }
+    } catch (_) {
+      if (mounted) setState(() => _remindersEnabled = !enabled);
     }
   }
 
@@ -217,6 +237,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               const SizedBox(height: 12),
               _numberField(controller: _fat, label: 'Lemak (g)'),
             ],
+          ]),
+          const SizedBox(height: 16),
+
+          // --- Reminders ---
+          _Section(title: 'Pengingat Makan', children: [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Aktifkan pengingat harian'),
+              subtitle: const Text('Sarapan, makan siang, makan malam'),
+              value: _remindersEnabled,
+              onChanged: _toggleReminders,
+            ),
           ]),
           const SizedBox(height: 20),
 
