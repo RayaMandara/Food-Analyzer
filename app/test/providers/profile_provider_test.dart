@@ -38,6 +38,10 @@ Profile _manualProfile() => Profile.fromJson({
     });
 
 void main() {
+  setUpAll(() {
+    registerFallbackValue(Profile.fromJson({'user_id': 'fallback'}));
+  });
+
   ProviderContainer makeContainer(ProfileRepository repo) =>
       ProviderContainer(
         overrides: [profileRepositoryProvider.overrideWithValue(repo)],
