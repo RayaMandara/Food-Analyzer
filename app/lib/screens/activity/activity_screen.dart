@@ -150,7 +150,6 @@ class _ExerciseCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -217,7 +216,7 @@ class _ExerciseCard extends ConsumerWidget {
               controller: controller.calories,
               keyboardType: TextInputType.number,
               decoration: const InputDecoration(
-               -labelLabel: 'Kalori terbakar',
+                labelText: 'Kalori terbakar',
                 border: OutlineInputBorder(),
               ),
             ),

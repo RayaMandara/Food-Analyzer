@@ -1,11 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../activity/activity_screen.dart';
 import '../chart/chart_screen.dart';
 import '../chat/chat_screen.dart';
 import '../profile/profile_screen.dart';
 
-/// Bottom-nav shell hosting the three primary tabs.
+/// Bottom-nav shell hosting the primary tabs.
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
 
@@ -19,6 +20,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   static const _screens = <Widget>[
     ChatScreen(),
     ChartScreen(),
+    ActivityScreen(),
     ProfileScreen(),
   ];
 
@@ -39,6 +41,11 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             icon: Icon(Icons.bar_chart),
             selectedIcon: Icon(Icons.bar_chart),
             label: 'Chart',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.fitness_center_outlined),
+            selectedIcon: Icon(Icons.fitness_center),
+            label: 'Aktivitas',
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline),
