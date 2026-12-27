@@ -39,6 +39,7 @@ dependencies:
   intl: ^0.20.0
   timezone: ^0.9.4
   http: ^1.2.0
+  mobile_scanner: ^6.0.2
 
 dev_dependencies:
   flutter_test:

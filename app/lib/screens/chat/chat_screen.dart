@@ -5,6 +5,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../providers/chat_provider.dart';
+import '../scan/manual_entry_screen.dart';
+import '../scan/scan_screen.dart';
 import 'widgets/nutrition_card.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
@@ -114,11 +116,53 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           _InputBar(
             controller: _input,
             onSend: _send,
-            onPhoto: _pickAndAnalyze,
+            onAdd: _showAddSheet,
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _showAddSheet() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera),
+              title: const Text('Foto Makanan'),
+              onTap: () => Navigator.pop(ctx, 'photo'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.qr_code_scanner),
+              title: const Text('Scan Barcode'),
+              onTap: () => Navigator.pop(ctx, 'scan'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.edit),
+              title: const Text('Input Manual'),
+              onTap: () => Navigator.pop(ctx, 'manual'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (choice == 'photo') {
+      await _pickAndAnalyze();
+    } else if (choice == 'scan') {
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const ScanScreen()),
+      );
+    } else if (choice == 'manual') {
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const ManualEntryScreen()),
+      );
+    }
   }
 
   void _scrollToBottom() {
@@ -220,12 +264,12 @@ class _InputBar extends StatelessWidget {
   const _InputBar({
     required this.controller,
     required this.onSend,
-    required this.onPhoto,
+    required this.onAdd,
   });
 
   final TextEditingController controller;
   final VoidCallback onSend;
-  final VoidCallback onPhoto;
+  final VoidCallback onAdd;
 
   @override
   Widget build(BuildContext context) {
@@ -235,9 +279,9 @@ class _InputBar extends StatelessWidget {
         child: Row(
           children: [
             IconButton(
-              onPressed: onPhoto,
-              icon: const Icon(Icons.photo_camera_outlined),
-              tooltip: 'Foto makanan',
+              onPressed: onAdd,
+              icon: const Icon(Icons.add_circle_outline),
+              tooltip: 'Tambah makanan',
             ),
             Expanded(
               child: TextField(
