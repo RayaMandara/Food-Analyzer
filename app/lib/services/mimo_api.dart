@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/nutrition.dart';
+import '../models/profile.dart';
 
 /// Injectable edge-function invoker (seam for tests — no live Supabase needed).
 typedef EdgeInvoke = Future<FunctionResponse> Function(
@@ -42,24 +43,64 @@ class MimoApi {
   Future<NutritionAnalysis> analyze({
     required Uint8List imageBytes,
     required String mimeType,
+    String caption = '',
   }) async {
     final data = await _post('analyze', {
       'image_base64': base64Encode(imageBytes),
       'mime_type': mimeType,
+      if (caption.isNotEmpty) 'caption': caption,
     });
     return NutritionAnalysis.fromJson(data);
   }
 
-  /// Sends a chat message (context built server-side) → coach reply.
-  Future<String> chat({
+  Future<({String text, bool remember})> chat({
     required String text,
-    Uint8List? imageBytes,
-    String? mimeType,
+    Map<String, dynamic> memory = const {},
   }) async {
-    final body = <String, dynamic>{'text': text};
-    if (imageBytes != null) body['image_base64'] = base64Encode(imageBytes);
-    if (mimeType != null) body['mime_type'] = mimeType;
-    final data = await _post('chat', body);
-    return (data['reply'] as String?) ?? '';
+    // Older servers reject this field instead of saving a local turn remotely.
+    final data = await _post('chat', {'local_text': text, 'memory': memory});
+    final reply = (data['reply'] as String?)?.trim() ?? '';
+    if (reply.isEmpty) throw StateError('Empty reply');
+    return (text: reply, remember: data['blocked'] != true);
+  }
+
+  /// Computes daily calorie, macro, and sugar limits via Coach AI.
+  Future<({
+    int calories,
+    double proteinG,
+    double carbsG,
+    double fatG,
+    double sugarG,
+    String note,
+    String source,
+  })> calculateTargets(Profile profile) async {
+    final data = await _post('chat', {
+      'mode': 'calculate_targets',
+      'profile': {
+        'goal': profile.goal,
+        'sex': profile.sex,
+        'birth_date': profile.birthDate?.toIso8601String().split('T').first,
+        'height_cm': profile.heightCm,
+        'weight_kg': profile.weightKg,
+        'activity_level': profile.activityLevel,
+      },
+    });
+    double positive(String key) {
+      final v = (data[key] as num?)?.toDouble();
+      if (v == null || !v.isFinite || v <= 0) {
+        throw FormatException('Target $key tidak valid');
+      }
+      return v;
+    }
+
+    return (
+      calories: positive('daily_calorie_target').round(),
+      proteinG: positive('protein_target_g'),
+      carbsG: positive('carbs_target_g'),
+      fatG: positive('fat_target_g'),
+      sugarG: positive('sugar_target_g'),
+      note: (data['note'] as String?)?.trim() ?? '',
+      source: data['source'] == 'ai' ? 'ai' : 'auto',
+    );
   }
 }

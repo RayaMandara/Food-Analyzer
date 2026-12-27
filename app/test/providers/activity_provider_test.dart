@@ -4,10 +4,7 @@ import 'package:food_analyzer/providers/activity_provider.dart';
 import 'package:food_analyzer/providers/repository_providers.dart';
 import 'package:food_analyzer/services/exercise_repository.dart';
 import 'package:food_analyzer/services/profile_repository.dart';
-import 'package:food_analyzer/services/water_repository.dart';
 import 'package:mocktail/mocktail.dart';
-
-class MockWaterRepository extends Mock implements WaterRepository {}
 
 class MockExerciseRepository extends Mock implements ExerciseRepository {}
 
@@ -22,13 +19,9 @@ void main() {
     when(() => profile.get()).thenAnswer((_) async => null);
   });
 
-  ProviderContainer makeContainer({
-    WaterRepository? water,
-    ExerciseRepository? exercise,
-  }) {
+  ProviderContainer makeContainer({ExerciseRepository? exercise}) {
     return ProviderContainer(
       overrides: [
-        if (water != null) waterRepositoryProvider.overrideWithValue(water),
         if (exercise != null)
           exerciseRepositoryProvider.overrideWithValue(exercise),
         profileRepositoryProvider.overrideWithValue(profile),
@@ -36,37 +29,26 @@ void main() {
     );
   }
 
-  final t = DateTime.utc(2026, 12, 27, 10);
+  final t = DateTime.now().toUtc();
 
-  group('water', () {
-    test('sums today entries into totalMl', () async {
-      final water = MockWaterRepository();
-      when(() => water.listInRange(any(), any())).thenAnswer(
-        (_) async => [
-          WaterEntry(id: 'w1', amountMl: 250, loggedAt: t),
-          WaterEntry(id: 'w2', amountMl: 500, loggedAt: t),
-        ],
-      );
-
-      final container = makeContainer(water: water);
-      final state = await container.read(waterProvider.future);
-
-      expect(state.totalMl, 750);
-      expect(state.entries.length, 2);
-    });
-
-    test('no entries → zero total, progress 0', () async {
-      final water = MockWaterRepository();
-      when(() => water.listInRange(any(), any())).thenAnswer((_) async => []);
-
-      final container = makeContainer(water: water);
-      final state = await container.read(waterProvider.future);
-
-      expect(state.totalMl, 0);
-      expect(state.progress, 0);
-    });
+  test('seven days respect Jakarta midnight and year change', () {
+    final now = DateTime.utc(2027, 1, 1, 1);
+    ExerciseEntry session(DateTime time) => ExerciseEntry(
+      id: 's',
+      name: 'Jalan',
+      durationMin: 15,
+      caloriesBurned: 0,
+      loggedAt: time,
+    );
+    final days = exerciseWeek(now, 'Asia/Jakarta', [
+      session(DateTime.utc(2026, 12, 31, 16, 59)),
+      session(DateTime.utc(2026, 12, 31, 17)),
+      session(now),
+      session(now.subtract(const Duration(days: 7))),
+    ]);
+    expect(days.map((d) => d.minutes), [0, 0, 0, 0, 0, 15, 30]);
+    expect(days.last.date.day, 1);
   });
-
   group('exercise', () {
     test('sums calories_burned into totalBurned', () async {
       final exercise = MockExerciseRepository();
@@ -98,7 +80,8 @@ void main() {
 
     test('no entries → zero burned', () async {
       final exercise = MockExerciseRepository();
-      when(() => exercise.listInRange(any(), any())).thenAnswer((_) async => []);
+      when(() => exercise.listInRange(any(), any()))
+          .thenAnswer((_) async => []);
 
       final container = makeContainer(exercise: exercise);
       final state = await container.read(exerciseProvider.future);

@@ -7,14 +7,13 @@ import 'package:food_analyzer/screens/auth/login_screen.dart';
 void main() {
   Future<void> pumpLogin(WidgetTester tester) async {
     await tester.pumpWidget(
-      const ProviderScope(
-        child: MaterialApp(home: LoginScreen()),
-      ),
+      const ProviderScope(child: MaterialApp(home: LoginScreen())),
     );
   }
 
-  testWidgets('login shows email + password fields and Masuk button',
-      (tester) async {
+  testWidgets('login shows email + password fields and Masuk button', (
+    tester,
+  ) async {
     await pumpLogin(tester);
     expect(find.byType(TextField), findsNWidgets(2));
     expect(find.text('Masuk'), findsOneWidget);
@@ -26,6 +25,7 @@ void main() {
     await tester.tap(find.text('Belum punya akun? Daftar'));
     await tester.pumpAndSettle();
     expect(find.text('Daftar'), findsWidgets);
+    expect(find.text('Nama panggilan'), findsOneWidget);
     expect(find.text('Password (min. 6 karakter)'), findsOneWidget);
   });
 

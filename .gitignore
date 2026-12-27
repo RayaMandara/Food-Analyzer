@@ -1,0 +1,20 @@
+# Local secrets and environment configs
+env.json
+app/env.json
+.env
+.env.*
+!.env.example
+
+# Supabase CLI local metadata
+supabase/.temp/
+
+# Android release signing files
+*.jks
+*.keystore
+key.properties
+**/android/key.properties
+
+# OS and log files
+.DS_Store
+Thumbs.db
+*.log

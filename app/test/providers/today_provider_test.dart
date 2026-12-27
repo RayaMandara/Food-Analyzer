@@ -37,6 +37,8 @@ Profile _profile() => Profile.fromJson({
       'protein_target_g': 150,
       'carbs_target_g': 200,
       'fat_target_g': 67,
+      'sugar_target_g': 35,
+      'target_source': 'ai',
       'activity_level': 'moderate',
       'goal': 'lose_weight',
     });
@@ -69,6 +71,8 @@ void main() {
     expect(summary!.totals.calories, 1050);
     expect(summary.targets.calories, 2000);
     expect(summary.targets.proteinG, 150);
+    expect(summary.targets.sugarG, 35);
+    expect(summary.targetSource, 'ai');
     expect(summary.timezone, 'Asia/Jakarta');
   });
 

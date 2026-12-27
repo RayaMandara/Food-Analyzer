@@ -1,3 +1,5 @@
+import '../../food_theme.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -44,9 +46,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   void _goRegister() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const RegisterScreen()),
-    );
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const RegisterScreen()));
   }
 
   @override
@@ -62,36 +63,47 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(Icons.restaurant_menu, size: 64, color: scheme.primary),
-                const SizedBox(height: 12),
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: AppLogo(width: 84),
+                ),
+                const SizedBox(height: 20),
                 Text(
                   'Food Analyzer',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.headlineSmall,
+                  style: Theme.of(context).textTheme.headlineMedium,
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 8),
+                Text(
+                  'Masuk untuk membuka jurnal makananmu.',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 28),
+
                 TextField(
                   controller: _email,
+                  textInputAction: TextInputAction.next,
                   keyboardType: TextInputType.emailAddress,
                   autofillHints: const [AutofillHints.email],
                   decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.mail_outline_rounded),
                     labelText: 'Email',
-                    border: OutlineInputBorder(),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 TextField(
                   controller: _password,
                   obscureText: true,
                   autofillHints: const [AutofillHints.password],
                   decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.lock_outline_rounded),
                     labelText: 'Password',
-                    border: OutlineInputBorder(),
                   ),
                   onSubmitted: (_) => _submit(),
                 ),
                 if (_error != null) ...[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
                   Text(_error!, style: TextStyle(color: scheme.error)),
                 ],
                 const SizedBox(height: 20),
@@ -105,7 +117,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         )
                       : const Text('Masuk'),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 TextButton(
                   onPressed: _goRegister,
                   child: const Text('Belum punya akun? Daftar'),

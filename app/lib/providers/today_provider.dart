@@ -14,6 +14,8 @@ class TodaySummary {
     required this.byMealType,
     required this.meals,
     required this.timezone,
+    this.targetSource = 'auto',
+    this.targetNote,
   });
 
   final Nutrition totals;
@@ -23,13 +25,16 @@ class TodaySummary {
   final Map<String, double> byMealType;
   final List<Meal> meals;
   final String timezone;
+  final String targetSource;
+  final String? targetNote;
 
   double get calorieProgress =>
       targets.calories > 0 ? totals.calories / targets.calories : 0;
 }
 
-final todayProvider =
-    AsyncNotifierProvider<TodayController, TodaySummary?>(TodayController.new);
+final todayProvider = AsyncNotifierProvider<TodayController, TodaySummary?>(
+  TodayController.new,
+);
 
 class TodayController extends AsyncNotifier<TodaySummary?> {
   @override
@@ -51,15 +56,9 @@ class TodayController extends AsyncNotifier<TodaySummary?> {
     final tz = profile?.timezone ?? 'Asia/Jakarta';
     final range = todayRangeUtc(tz);
 
-    List<Meal> meals;
-    try {
-      meals = await ref
-          .read(mealRepositoryProvider)
-          .listInRange(range.start, range.end);
-    } catch (_) {
-      meals = const [];
-    }
-
+    final meals = await ref
+        .read(mealRepositoryProvider)
+        .listInRange(range.start, range.end);
     final totals = sumMeals(meals);
 
     final targets = Nutrition(
@@ -68,7 +67,7 @@ class TodayController extends AsyncNotifier<TodaySummary?> {
       carbsG: profile?.carbsTargetG ?? 0,
       fatG: profile?.fatTargetG ?? 0,
       fiberG: 0,
-      sugarG: 0,
+      sugarG: profile?.sugarTargetG ?? 0,
       sodiumMg: 0,
     );
 
@@ -83,6 +82,8 @@ class TodayController extends AsyncNotifier<TodaySummary?> {
       byMealType: byMealType,
       meals: meals,
       timezone: tz,
+      targetSource: profile?.targetSource ?? 'auto',
+      targetNote: profile?.targetNote,
     );
   }
 }

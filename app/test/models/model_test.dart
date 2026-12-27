@@ -158,13 +158,17 @@ void main() {
         'protein_target_g': 150,
         'carbs_target_g': 200,
         'fat_target_g': 67,
-        'target_source': 'manual',
+        'sugar_target_g': 35,
+        'target_note': 'Batas disesuaikan Coach.',
+        'target_source': 'ai',
         'timezone': 'Asia/Jakarta',
       });
       expect(p.weightKg, 70);
       expect(p.heightCm, 170);
       expect(p.dailyCalorieTarget, 2000);
-      expect(p.targetSource, 'manual');
+      expect(p.sugarTargetG, 35);
+      expect(p.targetNote, 'Batas disesuaikan Coach.');
+      expect(p.targetSource, 'ai');
     });
 
     test('copyWith changes only provided fields', () {

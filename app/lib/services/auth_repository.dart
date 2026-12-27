@@ -3,7 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// Thin wrapper over Supabase auth (email + password only for MVP).
 class AuthRepository {
   AuthRepository({SupabaseClient? client})
-      : _client = client ?? Supabase.instance.client;
+    : _client = client ?? Supabase.instance.client;
 
   final SupabaseClient _client;
 
@@ -17,15 +17,19 @@ class AuthRepository {
 
   /// Returns `true` if the user is signed in immediately (auto-confirm),
   /// `false` if email confirmation is required first.
-  Future<bool> signUp(String email, String password) async {
-    final res = await _client.auth.signUp(email: email, password: password);
+  Future<bool> signUp(String email, String password, String name) async {
+    final res = await _client.auth.signUp(
+      email: email,
+      password: password,
+      data: {'display_name': name.trim()},
+    );
     if (res.user == null) {
       throw Exception('Pendaftaran gagal.');
     }
     return res.session != null;
   }
 
-  Future<void> signOut() => _client.auth.signOut();
+  Future<void> signOut() => _client.auth.signOut(scope: SignOutScope.local);
 
   /// Throws if there is no logged-in user.
   String requireUserId() {

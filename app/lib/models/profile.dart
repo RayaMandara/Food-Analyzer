@@ -9,6 +9,8 @@ class Profile {
     required this.carbsTargetG,
     required this.fatTargetG,
     required this.targetSource,
+    this.sugarTargetG = 0,
+    this.targetNote,
     this.displayName,
     this.sex,
     this.birthDate,
@@ -27,15 +29,17 @@ class Profile {
   /// `sedentary` | `light` | `moderate` | `active` | `very_active`
   final String activityLevel;
 
-  /// `lose_weight` | `maintain` | `gain_muscle`
+  /// `regular` | `variety` | `fitness` | `lose_weight` | `maintain` | `gain_muscle`
   final String goal;
 
   final int dailyCalorieTarget;
   final double proteinTargetG;
   final double carbsTargetG;
   final double fatTargetG;
+  final double sugarTargetG;
+  final String? targetNote;
 
-  /// `auto` | `manual`
+  /// `auto` | `ai` | `manual`
   final String targetSource;
 
   static double _d(Object? v) => (v as num?)?.toDouble() ?? 0;
@@ -56,6 +60,8 @@ class Profile {
         proteinTargetG: _d(json['protein_target_g']),
         carbsTargetG: _d(json['carbs_target_g']),
         fatTargetG: _d(json['fat_target_g']),
+        sugarTargetG: _d(json['sugar_target_g']),
+        targetNote: json['target_note'] as String?,
         targetSource: (json['target_source'] ?? 'auto') as String,
       );
 
@@ -73,6 +79,8 @@ class Profile {
         'protein_target_g': proteinTargetG,
         'carbs_target_g': carbsTargetG,
         'fat_target_g': fatTargetG,
+        'sugar_target_g': sugarTargetG,
+        'target_note': targetNote,
         'target_source': targetSource,
       };
 
@@ -89,6 +97,8 @@ class Profile {
     double? proteinTargetG,
     double? carbsTargetG,
     double? fatTargetG,
+    double? sugarTargetG,
+    String? targetNote,
     String? targetSource,
   }) =>
       Profile(
@@ -105,6 +115,8 @@ class Profile {
         proteinTargetG: proteinTargetG ?? this.proteinTargetG,
         carbsTargetG: carbsTargetG ?? this.carbsTargetG,
         fatTargetG: fatTargetG ?? this.fatTargetG,
+        sugarTargetG: sugarTargetG ?? this.sugarTargetG,
+        targetNote: targetNote ?? this.targetNote,
         targetSource: targetSource ?? this.targetSource,
       );
 }

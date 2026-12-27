@@ -7,7 +7,7 @@ const MIMO_MODEL = Deno.env.get('MIMO_MODEL') ?? 'mimo-v2.6-flash';
 
 export async function callMimo(
   messages: unknown[],
-  maxTokens = 2048,
+  maxTokens = 2048, fast=false,
 ): Promise<string> {
   const apiKey = Deno.env.get('MIMO_API_KEY');
   if (!apiKey) throw new Error('MIMO_API_KEY belum di-set');
@@ -22,7 +22,7 @@ export async function callMimo(
     body: JSON.stringify({
       model: MIMO_MODEL,
       messages,
-      max_completion_tokens: maxTokens,
+      max_completion_tokens: maxTokens,...(fast?{thinking:{type:'disabled'}}:{}),
     }),
   });
 

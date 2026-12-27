@@ -2,81 +2,47 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../logic/date_utils.dart';
 import '../services/exercise_repository.dart';
-import '../services/water_repository.dart';
 import 'repository_providers.dart';
 
-class WaterState {
-  const WaterState({
-    this.totalMl = 0,
-    this.goalMl = 2000,
-    this.entries = const [],
-  });
-
-  final double totalMl;
-  final double goalMl;
-  final List<WaterEntry> entries;
-
-  double get progress => goalMl > 0 ? totalMl / goalMl : 0;
+class ExerciseDay {
+  ExerciseDay(this.date, this.entries);
+  final DateTime date;
+  final List<ExerciseEntry> entries;
+  double get minutes => entries.fold(0.0, (s, e) => s + e.durationMin);
+  double get burned => entries.fold(0.0, (s, e) => s + e.caloriesBurned);
 }
 
 class ExerciseState {
-  const ExerciseState({this.totalBurned = 0, this.entries = const []});
-
-  final double totalBurned;
-  final List<ExerciseEntry> entries;
+  ExerciseState(this.days);
+  final List<ExerciseDay> days;
+  double get totalBurned => days.last.burned;
+  List<ExerciseEntry> get entries => days.last.entries;
 }
 
-final waterProvider =
-    AsyncNotifierProvider<WaterController, WaterState>(WaterController.new);
+List<ExerciseDay> exerciseWeek(
+  DateTime now,
+  String zone,
+  List<ExerciseEntry> entries,
+) {
+  final local = toLocal(now, zone);
+  return List.generate(7, (i) {
+    final date = DateTime.utc(local.year, local.month, local.day - 6 + i);
+    return ExerciseDay(
+      date,
+      entries.where((e) {
+        final d = toLocal(e.loggedAt, zone);
+        return date.year == d.year &&
+            date.month == d.month &&
+            date.day == d.day;
+      }).toList(),
+    );
+  });
+}
 
 final exerciseProvider =
     AsyncNotifierProvider<ExerciseController, ExerciseState>(
-  ExerciseController.new,
-);
-
-/// Today's UTC range using the user's profile timezone (default Asia/Jakarta).
-Future<({DateTime start, DateTime end})> _todayRangeFor(Ref ref) async {
-  var tz = 'Asia/Jakarta';
-  try {
-    final profile = await ref.read(profileRepositoryProvider).get();
-    if (profile != null) tz = profile.timezone;
-  } catch (_) {}
-  return todayRangeUtc(tz);
-}
-
-class WaterController extends AsyncNotifier<WaterState> {
-  @override
-  Future<WaterState> build() => _load();
-
-  Future<void> refresh() async {
-    state = const AsyncLoading();
-    state = await AsyncValue.guard(_load);
-  }
-
-  Future<void> add(double amountMl) async {
-    await ref.read(waterRepositoryProvider).add(amountMl);
-    await refresh();
-  }
-
-  Future<void> remove(String id) async {
-    await ref.read(waterRepositoryProvider).delete(id);
-    await refresh();
-  }
-
-  Future<WaterState> _load() async {
-    final range = await _todayRangeFor(ref);
-    List<WaterEntry> entries;
-    try {
-      entries = await ref
-          .read(waterRepositoryProvider)
-          .listInRange(range.start, range.end);
-    } catch (_) {
-      entries = const [];
-    }
-    final total = entries.fold<double>(0, (s, e) => s + e.amountMl);
-    return WaterState(totalMl: total, entries: entries);
-  }
-}
+      ExerciseController.new,
+    );
 
 class ExerciseController extends AsyncNotifier<ExerciseState> {
   @override
@@ -92,7 +58,9 @@ class ExerciseController extends AsyncNotifier<ExerciseState> {
     required double durationMin,
     required double caloriesBurned,
   }) async {
-    await ref.read(exerciseRepositoryProvider).add(
+    await ref
+        .read(exerciseRepositoryProvider)
+        .add(
           name: name,
           durationMin: durationMin,
           caloriesBurned: caloriesBurned,
@@ -101,16 +69,14 @@ class ExerciseController extends AsyncNotifier<ExerciseState> {
   }
 
   Future<ExerciseState> _load() async {
-    final range = await _todayRangeFor(ref);
-    List<ExerciseEntry> entries;
-    try {
-      entries = await ref
-          .read(exerciseRepositoryProvider)
-          .listInRange(range.start, range.end);
-    } catch (_) {
-      entries = const [];
-    }
-    final total = entries.fold<double>(0, (s, e) => s + e.caloriesBurned);
-    return ExerciseState(totalBurned: total, entries: entries);
+    final zone =
+        (await ref.read(profileRepositoryProvider).get())?.timezone ??
+        'Asia/Jakarta';
+    final now = DateTime.now().toUtc();
+    final range = todayRangeUtc(zone, nowUtc: now);
+    final entries = await ref
+        .read(exerciseRepositoryProvider)
+        .listInRange(range.start.subtract(const Duration(days: 7)), range.end);
+    return ExerciseState(exerciseWeek(now, zone, entries));
   }
 }

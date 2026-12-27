@@ -63,4 +63,31 @@ void main() {
       expect(m.fatG, 0);
     });
   });
+
+  group('sugarTarget', () {
+    test('clamps baseline sugar limit to 20-50 g', () {
+      expect(sugarTarget(0), 0);
+      expect(sugarTarget(800), 20);
+      expect(sugarTarget(2000), 40);
+      expect(sugarTarget(3500), 50);
+    });
+  });
+
+  group('ageFromBirthDate', () {
+    test('handles birthday before and after current day', () {
+      final now = DateTime(2026, 12, 27);
+      expect(ageFromBirthDate(DateTime(2008, 12, 27), now: now), 18);
+      expect(ageFromBirthDate(DateTime(2008, 12, 28), now: now), 17);
+    });
+  });
+
+  group('intakeStatus', () {
+    test('classifies unset, under (<80%), ok (80%-100%), and over (>100%)', () {
+      expect(intakeStatus(100, 0), IntakeStatus.unset);
+      expect(intakeStatus(159, 200), IntakeStatus.under);
+      expect(intakeStatus(160, 200), IntakeStatus.ok);
+      expect(intakeStatus(200, 200), IntakeStatus.ok);
+      expect(intakeStatus(201, 200), IntakeStatus.over);
+    });
+  });
 }

@@ -45,3 +45,27 @@ int calorieTarget({required double tdee, required String goal}) {
       carbsG: calories * 0.40 / 4,
       fatG: calories * 0.30 / 9,
     );
+
+/// Conservative sugar limit baseline (~8% energy / 4 kcal/g, clamped 20-50 g).
+double sugarTarget(int calories) =>
+    calories <= 0 ? 0 : (calories * 0.08 / 4).clamp(20, 50).roundToDouble();
+
+int ageFromBirthDate(DateTime birth, {DateTime? now}) {
+  final today = now ?? DateTime.now();
+  var age = today.year - birth.year;
+  if (today.month < birth.month ||
+      (today.month == birth.month && today.day < birth.day)) {
+    age--;
+  }
+  return age;
+}
+
+enum IntakeStatus { unset, under, ok, over }
+
+/// Daily status against total target: `< 80%` under, `80%-100%` ok, `> 100%` over.
+IntakeStatus intakeStatus(double value, double target) {
+  if (!target.isFinite || target <= 0) return IntakeStatus.unset;
+  if (value > target + 1e-9) return IntakeStatus.over;
+  if (value < target * 0.8 - 1e-9) return IntakeStatus.under;
+  return IntakeStatus.ok;
+}

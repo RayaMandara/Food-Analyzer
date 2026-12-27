@@ -12,22 +12,24 @@ class MockMealRepository extends Mock implements MealRepository {}
 
 void main() {
   setUpAll(() {
-    registerFallbackValue(Meal(
-      id: '',
-      name: '',
-      mealType: 'snack',
-      portion: 1,
-      perPortion: const Nutrition(
-        calories: 0,
-        proteinG: 0,
-        carbsG: 0,
-        fatG: 0,
-        fiberG: 0,
-        sugarG: 0,
-        sodiumMg: 0,
+    registerFallbackValue(
+      Meal(
+        id: '',
+        name: '',
+        mealType: 'snack',
+        portion: 1,
+        perPortion: const Nutrition(
+          calories: 0,
+          proteinG: 0,
+          carbsG: 0,
+          fatG: 0,
+          fiberG: 0,
+          sugarG: 0,
+          sodiumMg: 0,
+        ),
+        loggedAt: DateTime.utc(2026, 12, 27),
       ),
-      loggedAt: DateTime.utc(2026, 12, 27),
-    ));
+    );
   });
 
   Future<void> pumpEntry(WidgetTester tester, MealRepository repo) async {
@@ -43,6 +45,7 @@ void main() {
     await pumpEntry(tester, MockMealRepository());
     expect(find.text('Nama makanan'), findsOneWidget);
     expect(find.text('Kalori (kkal) per porsi'), findsOneWidget);
+    expect(find.text('Gula (g)'), findsOneWidget);
     expect(find.text('Simpan'), findsOneWidget);
   });
 
@@ -57,6 +60,33 @@ void main() {
     verifyNever(() => repo.insert(any()));
   });
 
+  testWidgets('keeps decimal input on failure and allows retry', (
+    tester,
+  ) async {
+    final repo = MockMealRepository();
+    when(() => repo.insert(any())).thenThrow(Exception('offline'));
+    await pumpEntry(tester, repo);
+    await tester.enterText(find.byType(TextFormField).first, 'Nasi');
+    final field = find.byType(TextFormField).at(1);
+    for (final bad in ['NaN', '-2', 'Infinity']) {
+      await tester.enterText(field, bad);
+      await tester.tap(find.text('Simpan'));
+      await tester.pump();
+      expect(find.text('Angka ≥ 0'), findsOneWidget);
+    }
+    verifyNever(() => repo.insert(any()));
+    await tester.enterText(field, '125,5');
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('belum tersimpan'), findsOneWidget);
+    expect(find.text('125,5'), findsOneWidget);
+    when(() => repo.insert(any())).thenAnswer((_) async => _meal());
+    await tester.tap(find.text('Simpan'));
+    await tester.pump();
+    final attempts = verify(() => repo.insert(captureAny())).captured
+        .cast<Meal>();
+    expect(attempts.map((e) => e.perPortion.calories), [125.5, 125.5]);
+  });
   testWidgets('valid form inserts a manual meal', (tester) async {
     final repo = MockMealRepository();
     when(() => repo.insert(any())).thenAnswer((_) async => _meal());
@@ -75,6 +105,10 @@ void main() {
       find.widgetWithText(TextFormField, 'Protein (g)'),
       '5',
     );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Gula (g)'),
+      '8,5',
+    );
     await tester.tap(find.text('Simpan'));
     await tester.pump();
 
@@ -82,25 +116,26 @@ void main() {
         verify(() => repo.insert(captureAny())).captured.single as Meal;
     expect(captured.name, 'Nasi');
     expect(captured.perPortion.calories, 300);
+    expect(captured.perPortion.sugarG, 8.5);
     expect(captured.source, 'manual');
     expect(captured.portion, 1);
   });
 }
 
 Meal _meal() => Meal(
-      id: 'm1',
-      name: 'Nasi',
-      mealType: 'snack',
-      portion: 1,
-      perPortion: const Nutrition(
-        calories: 300,
-        proteinG: 5,
-        carbsG: 60,
-        fatG: 2,
-        fiberG: 0,
-        sugarG: 0,
-        sodiumMg: 0,
-      ),
-      loggedAt: DateTime.utc(2026, 12, 27),
-      source: 'manual',
-    );
+  id: 'm1',
+  name: 'Nasi',
+  mealType: 'snack',
+  portion: 1,
+  perPortion: const Nutrition(
+    calories: 300,
+    proteinG: 5,
+    carbsG: 60,
+    fatG: 2,
+    fiberG: 0,
+    sugarG: 0,
+    sodiumMg: 0,
+  ),
+  loggedAt: DateTime.utc(2026, 12, 27),
+  source: 'manual',
+);

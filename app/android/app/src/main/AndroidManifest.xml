@@ -5,11 +5,11 @@
     <uses-feature android:name="android.hardware.camera.any" android:required="false"/>
 
     <application
-        android:label="food_analyzer"
+        android:label="Food Analyzer"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
-            android:name=".MainActivity"
+            android:name=".MainActivity" android:screenOrientation="portrait"
             android:exported="true"
             android:launchMode="singleTop"
             android:taskAffinity=""
