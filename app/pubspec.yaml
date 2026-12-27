@@ -38,6 +38,7 @@ dependencies:
   fl_chart: ^0.70.0
   intl: ^0.20.0
   timezone: ^0.9.4
+  http: ^1.2.0
 
 dev_dependencies:
   flutter_test:
