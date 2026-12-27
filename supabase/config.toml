@@ -1,0 +1,7 @@
+project_id = "food-analyzer"
+
+[functions.analyze]
+verify_jwt = true
+
+[functions.chat]
+verify_jwt = true
