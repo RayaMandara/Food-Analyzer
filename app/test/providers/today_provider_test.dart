@@ -42,7 +42,7 @@ Profile _profile() => Profile.fromJson({
     });
 
 void main() {
-  ProviderContainer _container({
+  ProviderContainer makeContainer({
     required MealRepository mealRepo,
     required ProfileRepository profileRepo,
   }) =>
@@ -62,7 +62,7 @@ void main() {
     );
     when(() => profileRepo.get()).thenAnswer((_) async => _profile());
 
-    final container = _container(mealRepo: mealRepo, profileRepo: profileRepo);
+    final container = makeContainer(mealRepo: mealRepo, profileRepo: profileRepo);
     final summary = await container.read(todayProvider.future);
 
     // 300*1 + 500*1.5 = 300 + 750 = 1050
@@ -85,7 +85,7 @@ void main() {
     );
     when(() => profileRepo.get()).thenAnswer((_) async => _profile());
 
-    final container = _container(mealRepo: mealRepo, profileRepo: profileRepo);
+    final container = makeContainer(mealRepo: mealRepo, profileRepo: profileRepo);
     final summary = await container.read(todayProvider.future);
 
     expect(summary!.byMealType['breakfast'], 300);
@@ -100,7 +100,7 @@ void main() {
     when(() => mealRepo.listInRange(any(), any())).thenAnswer((_) async => []);
     when(() => profileRepo.get()).thenAnswer((_) async => null);
 
-    final container = _container(mealRepo: mealRepo, profileRepo: profileRepo);
+    final container = makeContainer(mealRepo: mealRepo, profileRepo: profileRepo);
     final summary = await container.read(todayProvider.future);
 
     expect(summary!.timezone, 'Asia/Jakarta');
@@ -116,7 +116,7 @@ void main() {
         .thenAnswer((_) async => [_meal('lunch', 1000, 1)]);
     when(() => profileRepo.get()).thenAnswer((_) async => _profile());
 
-    final container = _container(mealRepo: mealRepo, profileRepo: profileRepo);
+    final container = makeContainer(mealRepo: mealRepo, profileRepo: profileRepo);
     final summary = await container.read(todayProvider.future);
 
     expect(summary!.calorieProgress, closeTo(0.5, 0.001)); // 1000/2000
