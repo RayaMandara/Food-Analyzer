@@ -8,8 +8,13 @@ final authStateProvider = StreamProvider<AuthState>((ref) {
   return ref.watch(authRepositoryProvider).stateChanges;
 });
 
-/// The current authenticated user, or null.
+/// The current authenticated user, or null. Recomputes whenever the auth
+/// stream emits so the UI reacts to sign in/out.
 final currentUserProvider = Provider<User?>((ref) {
-  final auth = ref.watch(authRepositoryProvider);
-  return auth.currentUser;
+  ref.watch(authStateProvider); // recompute on auth change
+  try {
+    return ref.read(authRepositoryProvider).currentUser;
+  } catch (_) {
+    return null;
+  }
 });
