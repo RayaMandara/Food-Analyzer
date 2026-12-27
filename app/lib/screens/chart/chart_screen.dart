@@ -35,11 +35,11 @@ class ChartScreen extends ConsumerWidget {
   }
 }
 
-class _ErrorView extends StatelessWidget {
+class _ErrorView extends ConsumerWidget {
   const _ErrorView();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -49,7 +49,7 @@ class _ErrorView extends StatelessWidget {
           const Text('Gagal memuat data hari ini.'),
           const SizedBox(height: 8),
           FilledButton(
-            onPressed: () {},
+            onPressed: () => ref.read(todayProvider.notifier).refresh(),
             child: const Text('Coba lagi'),
           ),
         ],
