@@ -47,6 +47,32 @@ class StorageService {
     return await file.exists() ? file.readAsBytes() : null;
   }
 
+  Future<File> _chatPhotoFile(String id) async {
+    final uid = _client.auth.currentUser!.id;
+    if (!RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(id)) {
+      throw ArgumentError.value(id);
+    }
+    final root = await privateDirectory();
+    return File('$root/chat/$uid/$id.img');
+  }
+
+  Future<void> saveChatPhoto(String id, Uint8List bytes) async {
+    final file = await _chatPhotoFile(id);
+    await file.parent.create(recursive: true);
+    final tmp = File('${file.path}.tmp');
+    try {
+      await tmp.writeAsBytes(bytes, flush: true);
+      await tmp.rename(file.path);
+    } finally {
+      if (await tmp.exists()) await tmp.delete();
+    }
+  }
+
+  Future<Uint8List?> readChatPhoto(String id) async {
+    final file = await _chatPhotoFile(id);
+    return await file.exists() ? file.readAsBytes() : null;
+  }
+
   Future<Uint8List?> avatar() async {
     final folder = '${_client.auth.currentUser!.id}/avatar';
     final bucket = _client.storage.from('meal-photos');

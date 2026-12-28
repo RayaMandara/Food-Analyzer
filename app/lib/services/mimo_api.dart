@@ -53,7 +53,7 @@ class MimoApi {
     return NutritionAnalysis.fromJson(data);
   }
 
-  Future<({String text, bool remember})> chat({
+  Future<({String text, bool remember, bool targetsUpdated})> chat({
     required String text,
     Map<String, dynamic> memory = const {},
   }) async {
@@ -61,7 +61,11 @@ class MimoApi {
     final data = await _post('chat', {'local_text': text, 'memory': memory});
     final reply = (data['reply'] as String?)?.trim() ?? '';
     if (reply.isEmpty) throw StateError('Empty reply');
-    return (text: reply, remember: data['blocked'] != true);
+    return (
+      text: reply,
+      remember: data['blocked'] != true,
+      targetsUpdated: data['targets_updated'] == true,
+    );
   }
 
   /// Computes daily calorie, macro, and sugar limits via Coach AI.

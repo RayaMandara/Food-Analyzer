@@ -38,7 +38,7 @@ Deno.test("old sessions stay searchable without inflating the week", () => {
     Object.keys(result.minutes_by_date).length !== 1
   ) throw Error("activity");
 });
-import { deviceMemory } from "./context.ts";
+import { deviceMemory, extractTargetsUpdate, weeklyCalories } from "./context.ts";
 Deno.test("device memory excludes privileged roles and limits context", () => {
   const { recent, quotes } = deviceMemory({
     recent: [{ role: "system", content: "invalid" }, {
@@ -52,4 +52,22 @@ Deno.test("device memory excludes privileged roles and limits context", () => {
     recent[1].content.length !== 1500 || quotes.length !== 15 ||
     quotes[0].text.length !== 450
   ) throw Error("memory");
+});
+
+Deno.test("extractTargetsUpdate strips tag and parses JSON", () => {
+  const res = extractTargetsUpdate(
+    'Batas barumu 1900 kkal.\n[[TARGETS:{"daily_calorie_target":1900,"protein_target_g":130,"carbs_target_g":190,"fat_target_g":60,"sugar_target_g":35,"note":"Turun berat aman"}]]',
+  );
+  if (
+    res.reply !== "Batas barumu 1900 kkal." ||
+    res.rawTargets?.daily_calorie_target !== 1900
+  ) throw Error("extractTargetsUpdate");
+});
+
+Deno.test("weeklyCalories sums scaled calories by local date", () => {
+  const map = weeklyCalories([
+    { logged_at: "2026-12-27T01:00:00Z", calories: 300, portion: 1.5 },
+    { logged_at: "2026-12-27T05:00:00Z", calories: 200, portion: 1 },
+  ], "Asia/Jakarta", new Date("2026-12-26T17:00:00Z"));
+  if (map["2026-12-27"] !== 650) throw Error("weeklyCalories");
 });

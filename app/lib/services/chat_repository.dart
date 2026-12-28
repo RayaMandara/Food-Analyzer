@@ -1,8 +1,30 @@
+import 'dart:convert';
+
 import 'package:sqflite/sqflite.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 import '../models/chat_message.dart';
 import 'storage_service.dart';
+
+class ChatEntry {
+  const ChatEntry({
+    required this.id,
+    required this.role,
+    required this.content,
+    required this.createdAt,
+    this.kind = 'text',
+    this.payload,
+  });
+
+  final String id;
+  final String role;
+  final String content;
+  final DateTime createdAt;
+
+  /// `text` | `photo` | `analysis`
+  final String kind;
+  final Map<String, dynamic>? payload;
+}
 
 typedef LegacyPage = Future<List<ChatMessage>> Function(int offset, int count);
 
@@ -44,16 +66,24 @@ class ChatRepository {
       factory.openDatabase(
         path,
         options: OpenDatabaseOptions(
-          version: 1,
+          version: 2,
           singleInstance: false,
           onCreate: (db, _) async {
             await db.execute(
-              "CREATE TABLE messages(id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))), role TEXT NOT NULL CHECK(role IN ('user','assistant')),content TEXT NOT NULL,created_at INTEGER NOT NULL)",
+              "CREATE TABLE messages(id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))), role TEXT NOT NULL CHECK(role IN ('user','assistant')),content TEXT NOT NULL,created_at INTEGER NOT NULL,kind TEXT NOT NULL DEFAULT 'text',payload TEXT)",
             );
             await db.execute('CREATE INDEX timeline ON messages(created_at)');
             await db.execute(
               'CREATE TABLE migration(done INTEGER PRIMARY KEY)',
             );
+          },
+          onUpgrade: (db, oldVersion, newVersion) async {
+            if (oldVersion < 2) {
+              await db.execute(
+                "ALTER TABLE messages ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'",
+              );
+              await db.execute('ALTER TABLE messages ADD COLUMN payload TEXT');
+            }
           },
         ),
       );
@@ -96,24 +126,91 @@ class ChatRepository {
     }
   }
 
-  Future<List<ChatMessage>> history() async {
+  Future<List<ChatEntry>> entries() async {
     final rows = await (await database).query(
       'messages',
       orderBy: 'created_at, rowid',
     );
-    return rows
+    return rows.map((r) {
+      Map<String, dynamic>? payload;
+      final raw = r['payload'] as String?;
+      if (raw != null && raw.isNotEmpty) {
+        try {
+          payload = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+        } catch (_) {
+          payload = null;
+        }
+      }
+      return ChatEntry(
+        id: r['id'] as String,
+        role: r['role'] as String,
+        content: r['content'] as String,
+        createdAt: DateTime.fromMicrosecondsSinceEpoch(
+          r['created_at'] as int,
+          isUtc: true,
+        ),
+        kind: (r['kind'] as String?) ?? 'text',
+        payload: payload,
+      );
+    }).toList();
+  }
+
+  Future<List<ChatMessage>> history() async {
+    final all = await entries();
+    return all
         .map(
-          (r) => ChatMessage(
-            id: r['id'] as String,
-            role: r['role'] as String,
-            content: r['content'] as String,
-            createdAt: DateTime.fromMicrosecondsSinceEpoch(
-              r['created_at'] as int,
-              isUtc: true,
-            ),
+          (e) => ChatMessage(
+            id: e.id,
+            role: e.role,
+            content: e.content,
+            createdAt: e.createdAt,
           ),
         )
         .toList();
+  }
+
+  Future<void> savePhotoMessage({
+    required String id,
+    required String caption,
+    required DateTime sent,
+    required String photoKey,
+  }) async {
+    await (await database).insert('messages', {
+      'id': id,
+      'role': 'user',
+      'content': caption,
+      'created_at': sent.microsecondsSinceEpoch,
+      'kind': 'photo',
+      'payload': jsonEncode({'photo_key': photoKey}),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<void> saveAnalysisMessage({
+    required String id,
+    required String name,
+    required DateTime time,
+    required Map<String, dynamic> payload,
+  }) async {
+    await (await database).insert('messages', {
+      'id': id,
+      'role': 'assistant',
+      'content': name,
+      'created_at': time.microsecondsSinceEpoch,
+      'kind': 'analysis',
+      'payload': jsonEncode(payload),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<void> updateAnalysisPayload(
+    String id,
+    Map<String, dynamic> payload,
+  ) async {
+    await (await database).update(
+      'messages',
+      {'payload': jsonEncode(payload)},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
   }
 
   Future<void> saveTurn(
@@ -141,6 +238,7 @@ class ChatRepository {
     final recent = await db.query(
       'messages',
       columns: ['role', 'content', 'created_at'],
+      where: "kind = 'text'",
       orderBy: 'created_at DESC,rowid DESC',
       limit: 16,
     );
@@ -179,7 +277,7 @@ class ChatRepository {
             'messages',
             columns: ['id', 'content', 'created_at'],
             where:
-                "role='user' AND created_at < ? AND (${patterns.map((_) => 'content LIKE ?').join(' OR ')})",
+                "kind = 'text' AND role='user' AND created_at < ? AND (${patterns.map((_) => 'content LIKE ?').join(' OR ')})",
             whereArgs: [
               recent.last['created_at'],
               ...patterns.map((p) => '%$p%'),

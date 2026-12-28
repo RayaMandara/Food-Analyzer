@@ -262,7 +262,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       body: Column(
         children: [
           Expanded(
-            child: state.items.isEmpty
+            child: !state.historyLoaded
+                ? const Center(child: CircularProgressIndicator())
+                : state.items.isEmpty
                 ? _EmptyChat(
                     onChoice: _choose,
                     onIdeas: _showIdeas,
@@ -272,16 +274,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     controller: _scroll,
                     reverse: true,
                     padding: const EdgeInsets.all(12),
-                    itemCount: state.items.length + 1,
+                    itemCount: state.historyCount == 0
+                        ? state.items.length + 1
+                        : state.items.length,
                     itemBuilder: (_, i) {
-                      // Keep the local greeting between restored and new messages.
+                      final showIntro = state.historyCount == 0;
                       final position = state.items.length - i;
-                      if (position == state.historyCount) {
+                      if (showIntro && position == 0) {
                         return intro;
                       }
-                      final index = position > state.historyCount
-                          ? position - 1
-                          : position;
+                      final index = position - 1;
                       return _ChatBubble(
                         index: index,
                         item: state.items[index],

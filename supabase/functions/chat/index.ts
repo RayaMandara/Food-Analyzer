@@ -1,11 +1,8 @@
 import {
   blockedReply,
-  classify,
   permit,
   refusal,
   scope,
-  simple,
-  unsafe,
 } from "../_shared/scope.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders, json } from "../_shared/cors.ts";
@@ -16,14 +13,16 @@ import {
   activityMemory,
   cleanReply,
   deviceMemory,
+  extractTargetsUpdate,
   instructions,
   journal,
   terms,
+  weeklyCalories,
 } from "./context.ts";
 import {
   ageFromBirthDate,
-  buildStatuses,
   clampTargets,
+  intakeStatus,
   targetSystemPrompt,
   validateTargetInput,
 } from "./targets.ts";
@@ -39,6 +38,20 @@ function safeTimezone(tz: unknown): string {
   } catch {
     return "Asia/Jakarta";
   }
+}
+
+function statEntry(eaten: number, target: number) {
+  const roundEaten = Number(eaten.toFixed(1));
+  if (!target || target <= 0) {
+    return { eaten: roundEaten, target: null, remaining: null, percent: null, status: "unset" };
+  }
+  return {
+    eaten: roundEaten,
+    target,
+    remaining: Number((target - roundEaten).toFixed(1)),
+    percent: Math.round((roundEaten / target) * 100),
+    status: intakeStatus(roundEaten, target),
+  };
 }
 
 Deno.serve(async (req) => {
@@ -93,7 +106,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Mode 2 (default): conversational Coach chat.
+    // Mode 2 (default): open conversational Coach chat connected directly to Statistik & targets.
     const local = Object.hasOwn(body, "local_text");
     const text = local ? body.local_text : body.text ?? "";
     const { image_base64, mime_type } = body;
@@ -102,19 +115,7 @@ Deno.serve(async (req) => {
       typeof text !== "string" || text.length > 6000 ||
       (!text.trim() && !image_base64)
     ) return json({ error: "Periksa panjang pesan." }, 400);
-    const reject = () => json({ reply: refusal, blocked: true });
-    if (image_base64 || unsafe(text)) return reject();
-    if (!simple(text)) {
-      const verdict = await callMimo(
-        [{ role: "system", content: classify }, {
-          role: "user",
-          content: text,
-        }],
-        32,
-        true,
-      );
-      if (!/^YA[.!]?$/i.test(verdict.trim())) return reject();
-    }
+
     const history = () =>
       db.from("chat_messages").select("id,role,content,created_at").eq(
         "user_id",
@@ -150,7 +151,7 @@ Deno.serve(async (req) => {
       scoped.from("exercise_logs").select(
         "name,duration_min,calories_burned,logged_at",
       ).eq("user_id", user.id).order("logged_at", { ascending: false });
-    const [weekly, prior, food, memories, related] = await Promise.all([
+    const [weekly, prior, weekMeals, memories, related] = await Promise.all([
       sessions().gte("logged_at", weekStart.toISOString()).lt(
         "logged_at",
         end.toISOString(),
@@ -158,8 +159,8 @@ Deno.serve(async (req) => {
       sessions().lt("logged_at", weekStart.toISOString()).limit(12)
         .throwOnError(),
       db.from("meals").select(
-        "name,meal_type,logged_at,portion,calories,protein_g,carbs_g,fat_g,sugar_g",
-      ).eq("user_id", user.id).gte("logged_at", start.toISOString()).lt(
+        "name,meal_type,logged_at,portion,calories,protein_g,carbs_g,fat_g,sugar_g,fiber_g,sodium_mg",
+      ).eq("user_id", user.id).gte("logged_at", weekStart.toISOString()).lt(
         "logged_at",
         end.toISOString(),
       ).order("logged_at").throwOnError(),
@@ -178,23 +179,26 @@ Deno.serve(async (req) => {
       date: m.created_at,
       text: m.content.slice(0, 450),
     }));
-    const today = journal(food.data, tz);
+    const todayRows = weekMeals.data.filter(
+      (row) => new Date(String(row.logged_at)) >= start,
+    );
+    const today = journal(todayRows, tz);
     const targets = {
-      calories: Number(p?.daily_calorie_target ?? 0) || null,
-      protein_g: Number(p?.protein_target_g ?? 0) || null,
-      carbs_g: Number(p?.carbs_target_g ?? 0) || null,
-      fat_g: Number(p?.fat_target_g ?? 0) || null,
-      sugar_g: Number(p?.sugar_target_g ?? 0) || null,
+      calories: Number(p?.daily_calorie_target ?? 0),
+      protein_g: Number(p?.protein_target_g ?? 0),
+      carbs_g: Number(p?.carbs_target_g ?? 0),
+      fat_g: Number(p?.fat_target_g ?? 0),
+      sugar_g: Number(p?.sugar_target_g ?? 0),
     };
-    const statuses = targets.calories
-      ? buildStatuses(today.totals, {
-        calories: targets.calories ?? 0,
-        protein_g: targets.protein_g ?? 0,
-        carbs_g: targets.carbs_g ?? 0,
-        fat_g: targets.fat_g ?? 0,
-        sugar_g: targets.sugar_g ?? 0,
-      })
-      : null;
+    const stats = {
+      calories: statEntry(today.totals.calories ?? 0, targets.calories),
+      protein_g: statEntry(today.totals.protein_g ?? 0, targets.protein_g),
+      carbs_g: statEntry(today.totals.carbs_g ?? 0, targets.carbs_g),
+      fat_g: statEntry(today.totals.fat_g ?? 0, targets.fat_g),
+      sugar_g: statEntry(today.totals.sugar_g ?? 0, targets.sugar_g),
+      fiber_g: Number((today.totals.fiber_g ?? 0).toFixed(1)),
+      sodium_mg: Number((today.totals.sodium_mg ?? 0).toFixed(1)),
+    };
     const context = {
       time_local: new Date().toLocaleTimeString("id-ID", {
         timeZone: tz,
@@ -214,12 +218,11 @@ Deno.serve(async (req) => {
       activity_level: p?.activity_level,
       targets,
       target_note: p?.target_note ?? null,
-      statuses,
+      stats,
+      last_7_days_calories: weeklyCalories(weekMeals.data, tz, weekStart),
       today,
       exercise: activityMemory([...weekly.data, ...prior.data], tz, weekStart),
-      older_user_quotes: (device?.quotes ?? quotes).filter((m) =>
-        !unsafe(m.text)
-      ),
+      older_user_quotes: device?.quotes ?? quotes,
     };
     const content: unknown[] = [{ type: "text", text }];
     if (image_base64 && mime_type) {
@@ -228,19 +231,19 @@ Deno.serve(async (req) => {
         image_url: { url: "data:" + mime_type + ";base64," + image_base64 },
       });
     }
-    const reply = cleanReply(
+    const rawReply = cleanReply(
       await callMimo([
         {
           role: "system",
-          content: scope + " " + instructions +
-            " Riwayat olahraga mencakup tujuh hari termasuk hari ini dan maksimal 12 sesi sebelumnya. Gunakan tanggal lokal. Jika catatan kosong katakan belum ada yang dicatat, jangan simpulkan pengguna tidak bergerak. Jangan mengaitkan olahraga dengan kewajiban membakar makanan. Sebut hanya yang ditanyakan.",
+          content: scope + " " + instructions,
         },
         {
           role: "user",
-          content: "Referensi akun (JSON): " + JSON.stringify(context),
+          content: "Referensi akun & Statistik live (JSON): " +
+            JSON.stringify(context),
         },
         ...(device?.recent ?? recent.data.reverse()).filter((m) =>
-          ["user", "assistant"].includes(m.role) && !unsafe(m.content)
+          ["user", "assistant"].includes(m.role)
         ).map((m) => ({
           role: m.role,
           content: cleanReply(m.content.slice(0, 1500)),
@@ -248,8 +251,45 @@ Deno.serve(async (req) => {
         { role: "user", content },
       ]),
     );
-    if (blockedReply(reply)) return reject();
-    if (local) return json({ reply });
+
+    const { reply, rawTargets } = extractTargetsUpdate(rawReply);
+    if (blockedReply(reply)) {
+      return json({ reply: refusal, blocked: true });
+    }
+
+    let targetsUpdated = false;
+    if (rawTargets && p) {
+      const targetInput = validateTargetInput({
+        goal: p.goal,
+        sex: p.sex,
+        birth_date: p.birth_date,
+        height_cm: p.height_cm,
+        weight_kg: p.weight_kg,
+        activity_level: p.activity_level,
+      });
+      if (targetInput) {
+        const clamped = clampTargets(rawTargets, targetInput);
+        try {
+          const { error: updateErr } = await scoped.from("profiles").update({
+            ...clamped.targets,
+            target_note: clamped.note,
+            target_source: clamped.source,
+          }).eq("user_id", user.id);
+          if (!updateErr) {
+            targetsUpdated = true;
+          } else {
+            console.error("targets_update", updateErr.code ?? "failed");
+          }
+        } catch (e) {
+          console.error(
+            "targets_update",
+            e instanceof Error ? e.name : "failed",
+          );
+        }
+      }
+    }
+
+    if (local) return json({ reply, targets_updated: targetsUpdated });
     const now = Date.now();
     const { data } = await db.from("chat_messages").insert([
       {
@@ -267,6 +307,7 @@ Deno.serve(async (req) => {
     ]).select("id,role").throwOnError();
     return json({
       reply,
+      targets_updated: targetsUpdated,
       user_message_id: data.find((m) => m.role === "user")?.id,
       assistant_message_id: data.find((m) => m.role === "assistant")?.id,
     });

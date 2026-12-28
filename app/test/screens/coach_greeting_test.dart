@@ -11,10 +11,11 @@ class _Session extends ChatController {
   @override
   ChatState build() => history
       ? const ChatState(
+          historyLoaded: true,
           historyCount: 1,
           items: [ChatItem(role: 'assistant', text: 'Pesan lama')],
         )
-      : const ChatState();
+      : const ChatState(historyLoaded: true);
   @override
   Future<void> loadHistory() async {}
   void reply() => state = state.copyWith(
@@ -26,38 +27,50 @@ class _Session extends ChatController {
 }
 
 void main() {
-  for (final history in [false, true]) {
-    testWidgets('Coach greets by name once with history = $history', (
-      tester,
-    ) async {
-      final controller = _Session(history);
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            nicknameProvider.overrideWithValue('Raya'),
-            chatProvider.overrideWith(() => controller),
-          ],
-          child: const MaterialApp(home: ChatScreen()),
-        ),
-      );
-      await tester.pumpAndSettle();
-      final hello = find.textContaining('Halo, Raya!', findRichText: true);
-      expect(hello, findsOneWidget);
-      if (history) {
-        expect(
-          tester.getTopLeft(find.text('Pesan lama', findRichText: true)).dy,
-          lessThan(tester.getTopLeft(hello).dy),
-        );
-      }
-      controller.reply();
-      await tester.pumpAndSettle();
-      expect(hello, findsOneWidget);
-      expect(
-        tester.getTopLeft(hello).dy,
-        lessThan(
-          tester.getTopLeft(find.text('Pesan baru', findRichText: true)).dy,
-        ),
-      );
-    });
-  }
+  testWidgets('Coach greets only when there is no history', (tester) async {
+    final controller = _Session(false);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          nicknameProvider.overrideWithValue('Raya'),
+          chatProvider.overrideWith(() => controller),
+        ],
+        child: const MaterialApp(home: ChatScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final hello = find.textContaining('Halo, Raya!', findRichText: true);
+    expect(hello, findsOneWidget);
+    controller.reply();
+    await tester.pumpAndSettle();
+    expect(hello, findsOneWidget);
+    expect(
+      tester.getTopLeft(hello).dy,
+      lessThan(
+        tester.getTopLeft(find.text('Pesan baru', findRichText: true)).dy,
+      ),
+    );
+  });
+
+  testWidgets('Coach greeting is hidden when chat history already exists', (
+    tester,
+  ) async {
+    final controller = _Session(true);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          nicknameProvider.overrideWithValue('Raya'),
+          chatProvider.overrideWith(() => controller),
+        ],
+        child: const MaterialApp(home: ChatScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Halo, Raya!', findRichText: true), findsNothing);
+    expect(find.text('Pesan lama', findRichText: true), findsOneWidget);
+    controller.reply();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Halo, Raya!', findRichText: true), findsNothing);
+    expect(find.text('Pesan baru', findRichText: true), findsOneWidget);
+  });
 }

@@ -97,6 +97,21 @@ void main() {
       final api = MimoApi(invoke: fake);
       final reply = await api.chat(text: 'hai');
       expect(reply.text, 'Halo! Sudah 1240 kkal hari ini.');
+      expect(reply.targetsUpdated, isFalse);
+    });
+
+    test('chat parses targets_updated flag when Coach changes limits', () async {
+      final api = MimoApi(
+        invoke: (name, {body}) async => FunctionResponse(
+          status: 200,
+          data: {
+            'reply': 'Batas kalorimu sudah kuubah ke 1900 kkal.',
+            'targets_updated': true,
+          },
+        ),
+      );
+      final reply = await api.chat(text: 'ubah target kaloriku');
+      expect(reply.targetsUpdated, isTrue);
     });
   });
 

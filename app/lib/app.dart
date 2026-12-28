@@ -3,6 +3,7 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 
 import 'screens/profile/profile_screen.dart';
 
+import 'models/profile.dart';
 import 'providers/repository_providers.dart';
 import 'services/chat_repository.dart';
 import 'providers/chat_provider.dart';
@@ -114,9 +115,16 @@ class _ProfileGateState extends ConsumerState<ProfileGate> {
 
   Future<void> _start() async {
     try {
-      final complete = await SharedPreferencesAsync().getBool(key) ?? false;
+      var complete = await SharedPreferencesAsync().getBool(key) ?? false;
       if (!mounted) return;
-      if (!complete) await ref.read(profileProvider.future);
+      if (!complete) {
+        final profile = await ref.read(profileProvider.future);
+        if (!mounted) return;
+        complete = _isProfileComplete(profile);
+        if (complete) {
+          await SharedPreferencesAsync().setBool(key, true);
+        }
+      }
       if (!mounted) return;
       setState(() => ready = complete);
       if (complete) _syncZone();
@@ -124,6 +132,13 @@ class _ProfileGateState extends ConsumerState<ProfileGate> {
       if (mounted) setState(() => failed = true);
     }
   }
+
+  static bool _isProfileComplete(Profile? p) =>
+      p != null &&
+      p.heightCm != null &&
+      p.weightKg != null &&
+      p.birthDate != null &&
+      (p.sex ?? '').isNotEmpty;
 
   Future<void> _done() async {
     await SharedPreferencesAsync().setBool(key, true);

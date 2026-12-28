@@ -203,7 +203,7 @@ void main() {
       storage: storage,
     );
     final controller = container.read(chatProvider.notifier);
-    await controller.sendPhoto(bytes, 'image/jpeg');
+    await tester.runAsync(() => controller.sendPhoto(bytes, 'image/jpeg'));
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -225,6 +225,7 @@ void main() {
     when(() => repo.insert(any()))
         .thenAnswer((call) async => call.positionalArguments.first as Meal);
     await tester.tap(find.text('Gagal menyimpan. Coba lagi'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
     await tester.pumpAndSettle();
     expect(find.text('Tersimpan di jurnal'), findsOneWidget);
     verify(() => repo.insert(any())).called(2);
