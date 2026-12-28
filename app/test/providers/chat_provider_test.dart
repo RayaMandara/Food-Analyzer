@@ -26,14 +26,14 @@ MimoApi _fakeMimo(String reply) => MimoApi(
       FunctionResponse(status: 200, data: {'reply': reply}),
 );
 
-MimoApi _fakeAnalyze() => MimoApi(
+MimoApi _fakeAnalyze({double portionEstimate = 1}) => MimoApi(
   invoke: (name, {body}) async {
     expect(name, 'analyze');
     return FunctionResponse(
       status: 200,
       data: {
         'name': 'Nasi goreng',
-        'portion_estimate': 1,
+        'portion_estimate': portionEstimate,
         'calories': 530,
         'protein_g': 15,
         'carbs_g': 68,
@@ -258,7 +258,7 @@ void main() {
         verify(() => repo.insert(any())).called(1);
       },
     );
-    test('inserts meal with base nutrition and chosen portion', () async {
+    test('inserts meal with 1 portion even if AI returns 2000x', () async {
       final mealRepo = MockMealRepository();
       final storage = MockStorageService();
       when(() => storage.saveMealPhoto(any(), any())).thenAnswer((_) async {});
@@ -267,7 +267,7 @@ void main() {
           id: 'm1',
           name: 'Nasi goreng',
           mealType: 'lunch',
-          portion: 1.5,
+          portion: 1,
           perPortion: Nutrition(
             calories: 530,
             proteinG: 15,
@@ -282,67 +282,31 @@ void main() {
       );
 
       final container = _container(
-        mimo: _fakeAnalyze(),
+        mimo: _fakeAnalyze(portionEstimate: 2000),
         mealRepo: mealRepo,
         storage: storage,
       );
       final controller = container.read(chatProvider.notifier);
 
       await controller.sendPhoto(bytes, 'image/jpeg');
-      // Adjust portion to 1.5 before saving.
-      controller.updateAnalysisPortion(1, 1.5);
-      expect(container.read(chatProvider).items[1].portion, 1.5);
+      expect(container.read(chatProvider).items[1].portion, 1);
 
       final saving = controller.saveAnalysis(1);
       expect(container.read(chatProvider).items[1].saving, isTrue);
-      controller.updateAnalysisPortion(1, 3);
       await controller.saveAnalysis(1);
       await saving;
       expect(container.read(chatProvider).items[1].saving, isFalse);
-      expect(container.read(chatProvider).items[1].portion, 1.5);
+      expect(container.read(chatProvider).items[1].portion, 1);
 
       final captured =
           verify(() => mealRepo.insert(captureAny())).captured.single as Meal;
-      expect(captured.portion, 1.5);
-      expect(captured.perPortion.calories, 530); // base unchanged
-      expect(captured.totalCalories, 795); // 530 * 1.5
+      expect(captured.portion, 1);
+      expect(captured.perPortion.calories, 530);
+      expect(captured.totalCalories, 530);
       expect(captured.source, 'ai_photo');
       expect(captured.photoUrl, isNull);
       verify(() => storage.saveMealPhoto('m1', bytes)).called(1);
       expect(container.read(chatProvider).items[1].saved, isTrue);
-    });
-
-    test('portion adjustment does not mutate the analysis base', () async {
-      final mealRepo = MockMealRepository();
-      final storage = MockStorageService();
-      when(() => storage.saveMealPhoto(any(), any())).thenAnswer((_) async {});
-
-      final container = _container(
-        mimo: _fakeAnalyze(),
-        mealRepo: mealRepo,
-        storage: storage,
-      );
-      final controller = container.read(chatProvider.notifier);
-
-      await controller.sendPhoto(bytes, 'image/jpeg');
-      final baseBefore = container
-          .read(chatProvider)
-          .items[1]
-          .analysis!
-          .perPortion
-          .calories;
-
-      controller.updateAnalysisPortion(1, 2.0);
-      controller.updateAnalysisPortion(1, 0.5);
-
-      final baseAfter = container
-          .read(chatProvider)
-          .items[1]
-          .analysis!
-          .perPortion
-          .calories;
-      expect(baseAfter, baseBefore); // base never mutated
-      expect(container.read(chatProvider).items[1].portion, 0.5);
     });
   });
 }

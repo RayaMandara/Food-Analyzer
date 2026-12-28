@@ -85,7 +85,8 @@ class NutritionAnalysis {
   factory NutritionAnalysis.fromJson(Map<String, dynamic> json) =>
       NutritionAnalysis(
         name: (json['name'] ?? json['nama'] ?? '') as String,
-        portionEstimate: (json['portion_estimate'] as num?)?.toDouble() ?? 1,
+        // Always normalize to 1 portion so hallucinated multipliers (e.g. 2000x) cannot inflate totals.
+        portionEstimate: 1,
         perPortion: Nutrition.fromJson(json),
         photoUrl: json['photo_url'] as String?,
         coachNote: (json['coach_note'] ?? json['catatan']) as String?,

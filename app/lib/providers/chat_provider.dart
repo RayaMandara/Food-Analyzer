@@ -180,7 +180,7 @@ class ChatController extends Notifier<ChatState> {
               role: e.role,
               time: e.createdAt,
               analysis: NutritionAnalysis.fromJson(p),
-              portion: (p['portion'] as num?)?.toDouble() ?? 1,
+              portion: 1,
               mealType: (p['meal_type'] as String?) ?? 'snack',
               saved: p['saved'] == true,
               photoFailed: p['photo_failed'] == true,
@@ -351,7 +351,7 @@ class ChatController extends Notifier<ChatState> {
         role: 'assistant',
         time: analyzedAt,
         analysis: analysis,
-        portion: analysis.portionEstimate,
+        portion: 1,
         mealType: mealTypeFor(analyzedAt),
         imageBytes: bytes,
       );
@@ -388,25 +388,7 @@ class ChatController extends Notifier<ChatState> {
     }
   }
 
-  /// Adjusts the portion on a preview card (client-side, before saving).
-  void updateAnalysisPortion(int index, double portion) {
-    if (portion <= 0) return;
-    final items = [...state.items];
-    if (index < 0 || index >= items.length || !items[index].isAnalysis) return;
-    if (items[index].saved || items[index].saving) return;
-    final updated = items[index].copyWith(portion: portion);
-    items[index] = updated;
-    state = state.copyWith(items: items);
-    final id = updated.id;
-    if (id != null) {
-      ref
-          .read(chatRepositoryProvider)
-          .updateAnalysisPayload(id, _analysisPayload(updated))
-          .catchError((_) {});
-    }
-  }
-
-  /// Saves an analysis card to the meal log (base nutrition × chosen portion).
+  /// Saves an analysis card to the meal log (1 portion base nutrition).
   Future<void> saveAnalysis(int index) async {
     final items = [...state.items];
     if (index < 0 || index >= items.length) return;

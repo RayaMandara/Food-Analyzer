@@ -153,17 +153,16 @@ void main() {
       expect(chat.items.last.isAnalysis, isTrue);
       expect(storedMeals, isEmpty); // preview not saved
 
-      // 3) Adjust portion to 1.5 and save → meal persisted with base × 1.5.
-      container.read(chatProvider.notifier).updateAnalysisPortion(1, 1.5);
+      // 3) Save the preview → meal persisted with 1 portion (base untouched).
       await container.read(chatProvider.notifier).saveAnalysis(1);
       expect(storedMeals.length, 1);
-      expect(storedMeals.first.portion, 1.5);
+      expect(storedMeals.first.portion, 1);
       expect(storedMeals.first.perPortion.calories, 530); // base untouched
       expect(container.read(chatProvider).items[1].saved, isTrue);
 
-      // 4) Today totals reflect the saved meal (base × portion).
+      // 4) Today totals reflect the saved meal (1 portion).
       final today = await container.read(todayProvider.future);
-      expect(today!.totals.calories, 795); // 530 × 1.5
+      expect(today!.totals.calories, 530);
       expect(today.targets.calories, target);
       expect(today.timezone, 'Asia/Jakarta');
 

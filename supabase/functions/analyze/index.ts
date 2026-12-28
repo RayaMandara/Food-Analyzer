@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
 
     return json({
       name: parsed.name ?? "",
-      portion_estimate: Number(parsed.portion_estimate ?? 1),
+      portion_estimate: 1,
       calories: Number(parsed.calories ?? 0),
       protein_g: Number(parsed.protein_g ?? 0),
       carbs_g: Number(parsed.carbs_g ?? 0),

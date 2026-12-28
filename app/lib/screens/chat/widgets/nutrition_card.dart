@@ -3,26 +3,22 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../providers/chat_provider.dart';
 
-/// Preview card for a photo analysis: nutrition facts, coach note, portion
-/// stepper, and a Simpan (save) button. Base nutrition never changes — only
-/// the portion multiplier does.
+/// Preview card for a photo analysis: nutrition facts, coach note, and a
+/// Simpan (save) button for 1 portion.
 class NutritionCard extends ConsumerWidget {
   const NutritionCard({
     super.key,
     required this.item,
     required this.onSave,
-    this.onPortionChanged,
   });
 
   final ChatItem item;
   final VoidCallback onSave;
-  final ValueChanged<double>? onPortionChanged;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final analysis = item.analysis!;
-    final n = analysis.perPortion;
-    final total = n * item.portion;
+    final total = analysis.perPortion;
     final scheme = Theme.of(context).colorScheme;
 
     return Column(
@@ -99,38 +95,6 @@ class NutritionCard extends ConsumerWidget {
                     ),
                   ),
                 ],
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Text(
-                      'Porsi',
-                      style: Theme.of(context).textTheme.labelLarge,
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      onPressed: item.saved || item.saving
-                          ? null
-                          : () => onPortionChanged?.call(
-                              (item.portion - 0.5).clamp(0.5, 20),
-                            ),
-                      icon: const Icon(Icons.remove),
-                      tooltip: 'Kurangi porsi',
-                    ),
-                    Text(
-                      '${_fmt(item.portion)}x',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    IconButton(
-                      onPressed: item.saved || item.saving
-                          ? null
-                          : () => onPortionChanged?.call(
-                              (item.portion + 0.5).clamp(0.5, 20),
-                            ),
-                      icon: const Icon(Icons.add),
-                      tooltip: 'Tambah porsi',
-                    ),
-                  ],
-                ),
               ],
             ),
           ),
@@ -185,9 +149,6 @@ class NutritionCard extends ConsumerWidget {
       ],
     );
   }
-
-  static String _fmt(double v) =>
-      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
 }
 
 class _Macro extends StatelessWidget {

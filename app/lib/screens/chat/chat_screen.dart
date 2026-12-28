@@ -611,8 +611,6 @@ class _ChatBubble extends ConsumerWidget {
                     NutritionCard(
                       item: item,
                       onSave: () => controller.saveAnalysis(index),
-                      onPortionChanged: (p) =>
-                          controller.updateAnalysisPortion(index, p),
                     )
                   else
                     Container(
